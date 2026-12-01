@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# nord-mode: flip the whole desktop between Nord Dark and Nord Light.
+#   nord-mode            toggle
+#   nord-mode dark|light force a mode
+#   nord-mode status     print the current mode
+# Bound to Meta+Shift+T and the half-moon button in the top bar.
+set -euo pipefail
+
+qdbus_bin=$(command -v qdbus6 || command -v qdbus || true)
+
+current() {
+    case "$(kreadconfig6 --file kdeglobals --group General --key ColorScheme)" in
+        NordLight) echo light ;;
+        *) echo dark ;;
+    esac
+}
+
+mode=${1:-toggle}
+case "$mode" in
+    toggle) [[ $(current) == dark ]] && mode=light || mode=dark ;;
+    dark | light) ;;
+    status) current; exit 0 ;;
+    *) echo "usage: nord-mode [toggle|dark|light|status]" >&2; exit 2 ;;
+esac
+
+if [[ $mode == dark ]]; then
+    scheme=NordDark icons=Papirus-Nord lnf=org.chris.nord.dark profile="Nord Dark" label="Nord Dark" osd_icon=weather-clear-night
+else
+    scheme=NordLight icons=Papirus-Nord-Light lnf=org.chris.nord.light profile="Nord Light" label="Nord Light" osd_icon=weather-clear
+fi
+
+# 1. Colours. The accent comes from the scheme, so drop any manual accent override.
+kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete
+kwriteconfig6 --file kdeglobals --group General --key accentColorFromWallpaper false
+plasma-apply-colorscheme "$scheme" >/dev/null
+
+# 2. Icons (Papirus with Nord folders; only folders differ between the two).
+if [[ -x /usr/lib/plasma-changeicons ]]; then
+    /usr/lib/plasma-changeicons "$icons" >/dev/null 2>&1 || true
+else
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme "$icons"
+fi
+
+# 3. Record the matching global theme + splash so System Settings shows the truth.
+kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "$lnf"
+kwriteconfig6 --file ksplashrc --group KSplash --key Theme "$lnf"
+
+# 4. Konsole: new windows + every running session.
+kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "$profile.profile"
+if [[ -n $qdbus_bin ]]; then
+    for svc in $("$qdbus_bin" 2>/dev/null | grep -o 'org\.kde\.konsole-[0-9]*' || true); do
+        for path in $("$qdbus_bin" "$svc" 2>/dev/null | grep '^/Sessions/' || true); do
+            "$qdbus_bin" "$svc" "$path" org.kde.konsole.Session.setProfile "$profile" >/dev/null 2>&1 || true
+        done
+    done
+fi
+
+# 5. Wallpaper needs nothing: the Nord package ships images/ and images_dark/ and
+#    Plasma picks by colour scheme. GTK/libadwaita, Zed and Brave follow the
+#    portal's color-scheme, which Plasma derives from the scheme we just applied.
+
+# 6. A little OSD so the hotkey feels like a real feature.
+if [[ -n $qdbus_bin ]]; then
+    "$qdbus_bin" org.kde.plasmashell /org/kde/osdService org.kde.osdService.showText \
+        "$osd_icon" "$label" >/dev/null 2>&1 || true
+fi

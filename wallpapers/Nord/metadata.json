@@ -1,0 +1,9 @@
+{
+  "KPlugin": {
+    "Id": "Nord",
+    "Name": "Nord Ranges",
+    "Description": "Procedural Nord ridgelines; light and dark variants follow the color scheme",
+    "Authors": [{ "Name": "Chris" }],
+    "License": "CC-BY-SA-4.0"
+  }
+}

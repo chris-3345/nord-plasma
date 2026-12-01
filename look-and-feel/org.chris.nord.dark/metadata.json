@@ -1,0 +1,17 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Id": "org.chris.nord.dark",
+    "Name": "Nord Dark",
+    "Description": "Nord Dark from Chris's design system: Nord colors, Papirus-Nord icons, Google Sans",
+    "Authors": [
+      {
+        "Name": "Chris"
+      }
+    ],
+    "License": "MIT",
+    "Version": "1.0",
+    "Website": "https://github.com/chris-3345"
+  },
+  "X-Plasma-APIVersion": "2"
+}
